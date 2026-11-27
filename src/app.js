@@ -2,12 +2,12 @@ const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
 const storageKey = "flowfixer:cases";
-const els = {
+const els = typeof document !== "undefined" ? {
   form: $("#debugForm"),
   error: $("#errorInput"),
   stack: $("#stackInput"),
   context: $("#contextInput"),
-  confidence: $("#confidenceOutput"),
+  signalCount: $("#signalOutput"),
   summary: $("#summaryCard"),
   signals: $("#signalList"),
   steps: $("#debugSteps"),
@@ -15,142 +15,73 @@ const els = {
   helpPrompt: $("#helpPrompt"),
   cases: $("#caseList"),
   toast: $("#toast"),
-  sound: $("#soundToggle"),
   demo: $("#demoButton"),
   clear: $("#clearButton"),
   copy: $("#copyButton"),
   save: $("#saveButton"),
   export: $("#exportButton"),
-  clearCases: $("#clearCasesButton"),
-  canvas: $("#flowCanvas")
-};
+  clearCases: $("#clearCasesButton")
+} : {};
 
-const patterns = [
+// si se abre el html directo sin servidor, el fetch de patterns.json falla y quedan estos dos para no dejar la app muerta
+const FALLBACK_PATTERNS = [
   {
     key: "undefined-property",
-    tests: [/cannot read (properties|property) of undefined/i, /undefined is not an object/i],
+    tests: ["cannot read (properties|property) of undefined", "undefined is not an object"],
     stack: "javascript",
     title: "Valor undefined usado como objeto",
     cause: "La app intenta leer una propiedad antes de que el dato exista.",
     fix: "Valida el dato antes de usarlo, revisa respuestas async y agrega estados vacios.",
-    commands: ["npm run dev", "npm test", "console.table(data)"]
-  },
-  {
-    key: "not-function",
-    tests: [/is not a function/i],
-    stack: "javascript",
-    title: "Funcion inexistente o tipo incorrecto",
-    cause: "Una variable no contiene la funcion esperada o se importo algo distinto.",
-    fix: "Imprime el valor, revisa exports/imports y confirma que el metodo existe.",
-    commands: ["node --trace-warnings app.js", "npm ls", "console.log(typeof value, value)"]
-  },
-  {
-    key: "module-not-found",
-    tests: [/cannot find module/i, /module not found/i, /failed to resolve import/i],
-    stack: "javascript",
-    title: "Dependencia o ruta no encontrada",
-    cause: "Falta instalar un paquete, el nombre esta mal escrito o la ruta relativa no apunta al archivo.",
-    fix: "Revisa package.json, instala dependencias y confirma mayusculas/minusculas en rutas.",
-    commands: ["npm install", "npm ls <package>", "dir /s <archivo>"]
+    commands: ["console.table(data)"]
   },
   {
     key: "syntax",
-    tests: [/syntaxerror/i, /unexpected token/i, /unexpected end/i],
+    tests: ["syntaxerror", "unexpected token", "unexpected end"],
     stack: "javascript",
     title: "Error de sintaxis",
     cause: "Hay un caracter, llave, parentesis, coma o string sin cerrar.",
     fix: "Formatea el archivo, mira la linea exacta y revisa el bloque anterior al error.",
-    commands: ["node --check src/app.js", "npm run lint", "npx prettier . --check"]
-  },
-  {
-    key: "port",
-    tests: [/eaddrinuse/i, /address already in use/i, /port .* already/i],
-    stack: "javascript",
-    title: "Puerto ocupado",
-    cause: "Otro proceso ya esta usando el puerto del servidor.",
-    fix: "Cierra el proceso anterior o usa otro puerto.",
-    commands: ["netstat -ano | findstr :3000", "taskkill /PID <pid> /F", "npm run dev -- --port 5174"]
-  },
-  {
-    key: "enoent",
-    tests: [/enoent/i, /no such file or directory/i],
-    stack: "javascript",
-    title: "Archivo o carpeta inexistente",
-    cause: "El programa busca una ruta que no existe desde el directorio actual.",
-    fix: "Confirma el working directory, usa rutas absolutas cuando aplique y crea la carpeta faltante.",
-    commands: ["pwd", "dir", "node -e \"console.log(process.cwd())\""]
-  },
-  {
-    key: "cors",
-    tests: [/cors/i, /access-control-allow-origin/i, /blocked by cors/i],
-    stack: "web",
-    title: "Bloqueo CORS",
-    cause: "El navegador bloqueo una peticion a otro origen por configuracion del servidor.",
-    fix: "Configura headers CORS en el backend o usa un proxy de desarrollo.",
-    commands: ["curl -I <url>", "npm run dev", "verifica headers en Network"]
-  },
-  {
-    key: "python-module",
-    tests: [/modulenotfounderror/i, /no module named/i],
-    stack: "python",
-    title: "Modulo Python no instalado",
-    cause: "El entorno Python activo no tiene instalado el paquete.",
-    fix: "Activa el entorno correcto e instala el paquete en ese mismo Python.",
-    commands: ["python -m pip install <paquete>", "python -m pip show <paquete>", "where python"]
-  },
-  {
-    key: "python-indent",
-    tests: [/indentationerror/i, /expected an indented block/i],
-    stack: "python",
-    title: "Indentacion invalida",
-    cause: "Python no pudo interpretar el bloque por espacios o tabs mal colocados.",
-    fix: "Unifica espacios, revisa el bloque anterior y evita mezclar tabs con espacios.",
-    commands: ["python -m py_compile archivo.py", "python archivo.py"]
-  },
-  {
-    key: "git-conflict",
-    tests: [/merge conflict/i, /fix conflicts/i, /unmerged paths/i],
-    stack: "git",
-    title: "Conflicto de merge",
-    cause: "Git no pudo combinar cambios en los mismos archivos automaticamente.",
-    fix: "Abre los archivos marcados, elige cambios correctos, elimina marcadores y confirma.",
-    commands: ["git status", "git diff", "git add .", "git commit"]
-  },
-  {
-    key: "permission",
-    tests: [/permission denied/i, /eacces/i, /access is denied/i],
-    stack: "system",
-    title: "Permiso denegado",
-    cause: "El proceso no tiene acceso al archivo, carpeta o comando.",
-    fix: "Revisa permisos, procesos usando el archivo y ubicacion del proyecto.",
-    commands: ["whoami", "icacls <ruta>", "Get-Process | Where-Object { $_.Path -like '*nombre*' }"]
-  },
-  {
-    key: "android-gradle",
-    tests: [/gradle/i, /sdk location/i, /android manifest/i],
-    stack: "android",
-    title: "Configuracion Android o Gradle",
-    cause: "El build necesita SDK, version de Gradle o manifest correcto.",
-    fix: "Confirma SDK, limpia build y revisa versiones de plugins.",
-    commands: ["gradlew clean", "gradlew assembleDebug", "echo %ANDROID_HOME%"]
+    commands: ["node --check <archivo>"]
   }
 ];
 
+// solo comandos que sirvan para ese stack concreto, nada de relleno
 const stackCommands = {
-  javascript: ["npm install", "npm run dev", "npm test", "node --check <archivo>"],
-  react: ["npm run dev", "npm run build", "npm ls react", "revisa la consola del navegador"],
-  python: ["python -m pip install -r requirements.txt", "python -m py_compile <archivo.py>", "python <archivo.py>"],
-  git: ["git status", "git diff", "git log --oneline -5"],
-  android: ["gradlew clean", "gradlew assembleDebug", "adb devices"],
-  web: ["abre DevTools > Console", "revisa Network", "npx vite --host 127.0.0.1"],
-  auto: ["reproduce el error", "lee la primera linea real", "aisla el archivo minimo"]
+  javascript: ["node --check <archivo>"],
+  react: ["npm run build"],
+  python: ["python -m py_compile <archivo.py>", "python <archivo.py>"],
+  git: ["git status", "git diff"],
+  android: ["gradlew clean", "gradlew assembleDebug"],
+  web: [],
+  auto: []
 };
 
 let currentMode = "quick";
 let currentReport = "";
 let lastAnalysis;
-let soundEnabled = true;
-let audioContext;
+let patterns = [];
+
+// la tabla vive en patterns.json para poder añadir errores sin tocar el js
+function compilePatterns(raw) {
+  const list = Array.isArray(raw) ? raw : raw.patterns || [];
+  return list.map((pattern) => ({
+    ...pattern,
+    tests: (pattern.tests || []).map((test) => test instanceof RegExp ? test : new RegExp(test, "i"))
+  }));
+}
+
+async function loadPatterns() {
+  try {
+    const res = await fetch("src/patterns.json");
+    if (!res.ok) throw new Error("no patterns");
+    patterns = compilePatterns(await res.json());
+  } catch {
+    patterns = compilePatterns(FALLBACK_PATTERNS);
+  }
+  return patterns;
+}
+
+const patternsReady = typeof fetch !== "undefined" ? loadPatterns() : Promise.resolve(patterns = compilePatterns(FALLBACK_PATTERNS));
 
 function detectStack(text, selected) {
   if (selected !== "auto") return selected;
@@ -166,30 +97,30 @@ function detectStack(text, selected) {
   return "auto";
 }
 
-function findSignals(text) {
-  return patterns.filter((pattern) => pattern.tests.some((test) => test.test(text)));
+// compara el error con la tabla y devuelve los patrones que coinciden, sin inventar un porcentaje de confianza
+function findSignals(text, table = patterns) {
+  return (table || []).filter((pattern) => pattern.tests.some((test) => {
+    const re = test instanceof RegExp ? test : new RegExp(test, "i");
+    return re.test(text);
+  }));
 }
 
 function getFirstLine(text) {
   return text.split(/\r?\n/).map((line) => line.trim()).find(Boolean) || "Error sin titulo";
 }
 
-function getConfidence(text, signals, stack) {
-  let score = 22;
-  if (text.length > 40) score += 18;
-  if (text.length > 180) score += 14;
-  if (signals.length > 0) score += 28;
-  if (signals.length > 1) score += 8;
-  if (stack !== "auto") score += 10;
-  return Math.min(98, score);
+function signalText(signals) {
+  if (!signals.length) return "sin coincidencias exactas";
+  const names = signals.map((signal) => signal.title).join(", ");
+  return signals.length === 1 ? `1 señal encontrada: ${names}` : `${signals.length} señales encontradas: ${names}`;
 }
 
-function analyze() {
+async function analyze() {
+  await patternsReady;
   const raw = els.error.value.trim();
   const context = els.context.value.trim();
   const stack = detectStack(raw, els.stack.value);
   const signals = findSignals(raw);
-  const confidence = getConfidence(raw, signals, stack);
   const primary = signals[0] || {
     title: stack === "auto" ? "Error no clasificado todavia" : `Error probable de ${stack}`,
     cause: "No hay una firma exacta, pero se puede depurar leyendo la primera linea y aislando el cambio reciente.",
@@ -200,11 +131,10 @@ function analyze() {
   const steps = buildSteps({ raw, context, stack, signals, primary });
   const commands = [...new Set([...(primary.commands || []), ...(stackCommands[stack] || stackCommands.auto)])].slice(0, currentMode === "deep" ? 7 : 4);
   const prompt = buildHelpPrompt({ raw, context, stack, primary, steps, commands });
-  currentReport = buildReport({ raw, context, stack, primary, signals, confidence, steps, commands, prompt });
+  currentReport = buildReport({ raw, context, stack, primary, signals, steps, commands, prompt });
 
-  lastAnalysis = { raw, context, stack, primary, signals, confidence, steps, commands, prompt, date: new Date().toLocaleString() };
+  lastAnalysis = { raw, context, stack, primary, signals, signalText: signalText(signals), steps, commands, prompt, date: new Date().toLocaleString() };
   renderAnalysis(lastAnalysis);
-  playTone("ok");
 }
 
 function buildSteps({ raw, context, stack, signals, primary }) {
@@ -234,6 +164,7 @@ function buildSteps({ raw, context, stack, signals, primary }) {
   ];
 }
 
+// esto es lo que la app si hace bien: armar el prompt para pedir ayuda con todo el contexto ya puesto
 function buildHelpPrompt({ raw, context, stack, primary, steps, commands }) {
   return [
     "Actua como un debugger senior y ayudame a resolver este error.",
@@ -263,11 +194,11 @@ function buildHelpPrompt({ raw, context, stack, primary, steps, commands }) {
   ].join("\n");
 }
 
-function buildReport({ raw, context, stack, primary, signals, confidence, steps, commands, prompt }) {
+function buildReport({ raw, context, stack, primary, signals, steps, commands, prompt }) {
   return [
     "# FlowFixer Debug Report",
     "",
-    `Confidence: ${confidence}%`,
+    `Signals: ${signals.length ? signals.map((signal) => signal.title).join(", ") : "none - no exact match in the table"}`,
     `Stack: ${stack}`,
     `Context: ${context || "Not provided"}`,
     "",
@@ -302,7 +233,7 @@ function buildReport({ raw, context, stack, primary, signals, confidence, steps,
 }
 
 function renderAnalysis(analysis) {
-  els.confidence.value = `${analysis.confidence}%`;
+  els.signalCount.textContent = analysis.signalText;
   els.summary.innerHTML = `
     <h3>${escapeHtml(analysis.primary.title)}</h3>
     <p>${escapeHtml(analysis.primary.cause)} ${escapeHtml(analysis.primary.fix)}</p>
@@ -343,14 +274,12 @@ function fillDemo() {
 function copyText(text, message = "Copiado") {
   navigator.clipboard.writeText(text).then(() => {
     showToast(message);
-    playTone("tap");
   });
 }
 
 function saveCase() {
   if (!lastAnalysis) {
     showToast("Analiza primero");
-    playTone("warn");
     return;
   }
 
@@ -359,7 +288,7 @@ function saveCase() {
   cases.unshift({
     title,
     stack: lastAnalysis.stack,
-    confidence: lastAnalysis.confidence,
+    signals: lastAnalysis.signals.length,
     report: currentReport,
     analysis: lastAnalysis,
     date: new Date().toLocaleString()
@@ -367,13 +296,11 @@ function saveCase() {
   setCases(cases.slice(0, 8));
   renderCases();
   showToast("Caso guardado");
-  playTone("ok");
 }
 
 function exportReport() {
   if (!currentReport) {
     showToast("Analiza primero");
-    playTone("warn");
     return;
   }
 
@@ -385,7 +312,6 @@ function exportReport() {
   link.click();
   URL.revokeObjectURL(url);
   showToast("Reporte exportado");
-  playTone("ok");
 }
 
 function getCases() {
@@ -412,7 +338,7 @@ function renderCases() {
     <div class="case-item">
       <div>
         <p class="case-title">${escapeHtml(item.title)}</p>
-        <p class="case-meta">${escapeHtml(item.stack)} - ${item.confidence}% - ${escapeHtml(item.date)}</p>
+        <p class="case-meta">${escapeHtml(item.stack)}${item.signals != null ? ` - ${item.signals} señal(es)` : ""} - ${escapeHtml(item.date)}</p>
       </div>
       <button type="button" data-open-case="${index}">abrir</button>
     </div>
@@ -434,7 +360,7 @@ function loadCase(index) {
 
 function clearAll() {
   els.form.reset();
-  els.confidence.value = "0%";
+  els.signalCount.textContent = "—";
   els.summary.innerHTML = "<p>Pega un error y FlowFixer te arma el mapa de debug.</p>";
   els.signals.innerHTML = "";
   els.steps.innerHTML = "";
@@ -450,26 +376,6 @@ function showToast(message) {
   els.toast.classList.add("show");
   window.clearTimeout(showToast.timer);
   showToast.timer = window.setTimeout(() => els.toast.classList.remove("show"), 1400);
-}
-
-function playTone(type = "tap") {
-  if (!soundEnabled) return;
-
-  audioContext ||= new AudioContext();
-  const now = audioContext.currentTime;
-  const osc = audioContext.createOscillator();
-  const gain = audioContext.createGain();
-  const frequencies = { tap: 320, ok: 610, warn: 140 };
-
-  osc.type = "triangle";
-  osc.frequency.value = frequencies[type] || frequencies.tap;
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.045, now + 0.015);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
-  osc.connect(gain);
-  gain.connect(audioContext.destination);
-  osc.start(now);
-  osc.stop(now + 0.14);
 }
 
 function escapeHtml(value) {
@@ -492,99 +398,41 @@ function initReveal() {
   $$(".reveal").forEach((node) => observer.observe(node));
 }
 
-function initCanvas() {
-  const ctx = els.canvas.getContext("2d");
-  const nodes = Array.from({ length: 44 }, (_, index) => ({
-    x: Math.random(),
-    y: Math.random(),
-    vx: 0.0003 + (index % 5) * 0.00012,
-    vy: 0.0002 + (index % 4) * 0.00008,
-    color: index % 4
-  }));
-  const colors = ["rgba(183,255,84,0.46)", "rgba(92,225,230,0.42)", "rgba(255,111,177,0.34)", "rgba(255,200,87,0.36)"];
+if (typeof document !== "undefined") {
+  els.form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    analyze();
+  });
 
-  function resize() {
-    const ratio = window.devicePixelRatio || 1;
-    els.canvas.width = window.innerWidth * ratio;
-    els.canvas.height = window.innerHeight * ratio;
-    els.canvas.style.width = `${window.innerWidth}px`;
-    els.canvas.style.height = `${window.innerHeight}px`;
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  }
-
-  function draw() {
-    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-    nodes.forEach((node, index) => {
-      node.x = (node.x + node.vx) % 1;
-      node.y = (node.y + node.vy) % 1;
-      const x = node.x * window.innerWidth;
-      const y = node.y * window.innerHeight;
-
-      ctx.beginPath();
-      ctx.arc(x, y, 2 + (index % 3), 0, Math.PI * 2);
-      ctx.fillStyle = colors[node.color];
-      ctx.fill();
-
-      for (let offset = 1; offset <= 2; offset += 1) {
-        const other = nodes[(index + offset * 7) % nodes.length];
-        const ox = other.x * window.innerWidth;
-        const oy = other.y * window.innerHeight;
-        const distance = Math.hypot(x - ox, y - oy);
-        if (distance < 220) {
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(ox, oy);
-          ctx.strokeStyle = `rgba(247,243,232,${0.11 - distance / 2600})`;
-          ctx.lineWidth = 1;
-          ctx.stroke();
-        }
-      }
+  $$(".mode").forEach((button) => {
+    button.addEventListener("click", () => {
+      currentMode = button.dataset.mode;
+      $$(".mode").forEach((mode) => mode.classList.toggle("active", mode === button));
+      if (els.error.value.trim()) analyze();
     });
-    requestAnimationFrame(draw);
-  }
+  });
 
-  resize();
-  draw();
-  window.addEventListener("resize", resize);
+  els.demo.addEventListener("click", fillDemo);
+  els.clear.addEventListener("click", clearAll);
+  els.copy.addEventListener("click", () => currentReport ? copyText(currentReport, "Reporte copiado") : showToast("Analiza primero"));
+  els.save.addEventListener("click", saveCase);
+  els.export.addEventListener("click", exportReport);
+  els.clearCases.addEventListener("click", () => {
+    setCases([]);
+    renderCases();
+    showToast("Historial limpio");
+  });
+  els.commands.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-copy-command]");
+    if (button) copyText(button.dataset.copyCommand, "Comando copiado");
+  });
+  els.cases.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-open-case]");
+    if (button) loadCase(Number(button.dataset.openCase));
+  });
+
+  initReveal();
+  renderCases();
 }
 
-els.form.addEventListener("submit", (event) => {
-  event.preventDefault();
-  analyze();
-});
-
-$$(".mode").forEach((button) => {
-  button.addEventListener("click", () => {
-    currentMode = button.dataset.mode;
-    $$(".mode").forEach((mode) => mode.classList.toggle("active", mode === button));
-    if (els.error.value.trim()) analyze();
-  });
-});
-
-els.demo.addEventListener("click", fillDemo);
-els.clear.addEventListener("click", clearAll);
-els.copy.addEventListener("click", () => currentReport ? copyText(currentReport, "Reporte copiado") : showToast("Analiza primero"));
-els.save.addEventListener("click", saveCase);
-els.export.addEventListener("click", exportReport);
-els.sound.addEventListener("click", () => {
-  soundEnabled = !soundEnabled;
-  els.sound.textContent = soundEnabled ? "sound" : "mute";
-  if (soundEnabled) playTone("ok");
-});
-els.clearCases.addEventListener("click", () => {
-  setCases([]);
-  renderCases();
-  showToast("Historial limpio");
-});
-els.commands.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-copy-command]");
-  if (button) copyText(button.dataset.copyCommand, "Comando copiado");
-});
-els.cases.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-open-case]");
-  if (button) loadCase(Number(button.dataset.openCase));
-});
-
-initReveal();
-initCanvas();
-renderCases();
+if (typeof module !== "undefined" && module.exports) module.exports = { findSignals, compilePatterns, loadPatterns, signalText };

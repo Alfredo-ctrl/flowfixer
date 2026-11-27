@@ -70,14 +70,6 @@ a:focus-visible {
   outline-offset: 3px;
 }
 
-#flowCanvas {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  opacity: 0.74;
-  pointer-events: none;
-}
-
 .topbar {
   position: sticky;
   top: 14px;
@@ -371,16 +363,6 @@ select {
 .route-panel {
   position: sticky;
   top: 98px;
-}
-
-.confidence {
-  min-width: 68px;
-  padding: 9px 11px;
-  text-align: center;
-  color: #101114;
-  font-weight: 950;
-  border-radius: 999px;
-  background: var(--lime);
 }
 
 .summary-card {
