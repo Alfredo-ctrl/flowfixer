@@ -1,33 +1,12 @@
-<p align="center">
-  </p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/DOMAIN-DEBUGGING%20SYSTEMS-0F172A?style=flat-square&labelColor=05080F&color=0284C7" alt="DOMAIN: DEBUGGING SYSTEMS" />
-  <img src="https://img.shields.io/badge/METHOD-ROOT-CAUSE%20TREES-0F172A?style=flat-square&labelColor=05080F&color=1E293B" alt="METHOD: ROOT-CAUSE TREES" />
-  <img src="https://img.shields.io/badge/EXECUTION-OFFLINE%20WORKBENCH-0F172A?style=flat-square&labelColor=05080F&color=1E293B" alt="EXECUTION: OFFLINE WORKBENCH" />
-  <img src="https://img.shields.io/badge/STACK-JAVASCRIPT-0F172A?style=flat-square&labelColor=05080F&color=1E293B" alt="STACK: JAVASCRIPT" />
-</p>
-
----
-
 # FlowFixer
 
-FlowFixer is an offline debugging assistant for students and developers.
+Pego un error y me devuelve una ruta para depurarlo: qué significa, por dónde empezar y un prompt listo para pedir ayuda.
 
-Paste an error, stack trace, terminal log, or bug description. FlowFixer turns it into a clear route:
+No es un motor de diagnóstico. Compara el texto con una tabla de 12 errores comunes (`src/patterns.json`) y si el error no está en la tabla lo dice claro: "sin coincidencias exactas". Nada de porcentajes de confianza, eso era inventado.
 
-- What the error probably means.
-- Likely causes.
-- Debug checklist.
-- Commands to try.
-- A clean report you can copy or export.
-- Local history of solved debugging cases.
-
-No API key, login, or internet connection is required.
+Lo que sí hace bien es armar el prompt: junta el error, el contexto, la causa probable y los pasos, para pegarlo donde sea que pidas ayuda sin tener que explicar todo de nuevo.
 
 ## Run
-
-Open `index.html` directly, or run:
 
 ```bash
 npm run serve
@@ -39,6 +18,18 @@ Then visit:
 http://127.0.0.1:5308
 ```
 
-## Why it exists
+La tabla de errores se carga con `fetch`, así que conviene abrirlo con el servidor. Si abres `index.html` directo, la app sigue funcionando con dos patrones básicos.
 
-Most developers lose time because an error feels bigger than it is. FlowFixer helps break the panic into a path: read, isolate, test, fix, verify, and document.
+## Añadir un error a la tabla
+
+Edita `src/patterns.json`: copia un bloque, ponle un `key` corto, escribe `title`, `cause` y `fix` con tus palabras, y en `commands` solo comandos que sirvan para ese error concreto. Los `tests` son expresiones regulares (sin `/.../` ni banderas, se compilan sin distinguir mayúsculas).
+
+## Tests
+
+```bash
+npm test
+```
+
+## Author
+
+Alfredo Ramos Olivan

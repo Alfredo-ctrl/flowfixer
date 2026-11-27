@@ -7,8 +7,6 @@
     <link rel="stylesheet" href="src/styles.css" />
   </head>
   <body>
-    <canvas id="flowCanvas" aria-hidden="true"></canvas>
-
     <header class="topbar">
       <a class="wordmark" href="#app">flowfixer</a>
       <nav aria-label="Secciones">
@@ -16,7 +14,6 @@
         <a href="#route">Route</a>
         <a href="#cases">Cases</a>
       </nav>
-      <button id="soundToggle" class="tiny-button" type="button">sound</button>
     </header>
 
     <main id="app" class="app-shell">
@@ -82,7 +79,7 @@
               <p class="kicker">route</p>
               <h2>Ruta de solucion</h2>
             </div>
-            <output id="confidenceOutput" class="confidence">0%</output>
+            <output id="signalOutput">—</output>
           </div>
 
           <div id="summaryCard" class="summary-card">

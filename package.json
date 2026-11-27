@@ -3,8 +3,10 @@
   "version": "1.0.0",
   "description": "Offline debugging route builder for turning programming errors into clear fix plans.",
   "private": true,
+  "author": "Alfredo Ramos Olivan",
   "scripts": {
     "check": "node --check src/app.js",
-    "serve": "python -m http.server 5308"
+    "serve": "python -m http.server 5308",
+    "test": "node --test tests/"
   }
 }
