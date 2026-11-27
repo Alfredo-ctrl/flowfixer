@@ -1,6 +1,5 @@
 <p align="center">
-  <img src="assets/readme-hero.svg" alt="FlowFixer Diagnostic Engine Architectural Banner" width="100%" />
-</p>
+  /p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/DOMAIN-DEBUGGING%20SYSTEMS-0F172A?style=flat-square&labelColor=05080F&color=0284C7" alt="DOMAIN: DEBUGGING SYSTEMS" />
